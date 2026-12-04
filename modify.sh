@@ -15,41 +15,34 @@ java -jar /tmp/apktool.jar d "$APK" -o "$SRC" -f
 
 echo "=== Step 3: Compile Java to dex ==="
 # Find build tools d8
-ANDROID_HOME="${ANDROID_HOME:-/opt/android-sdk}"
-D8="${ANDROID_HOME}/build-tools/34.0.0/d8"
-if [ ! -f "$D8" ]; then
-    D8=$(find "$ANDROID_HOME" -name d8 -type f 2>/dev/null | head -1)
-fi
-if [ ! -f "$D8" ]; then
-    echo "d8 not found, trying baksmali approach"
-    # Use apktool's smali/baksmali from apktool jar
-    java -jar /tmp/apktool.jar --version
+ANDROID_HOME="${ANDROID_HOME:-/tmp/android-sdk}"
+D8=$(find "$ANDROID_HOME" -name d8 -type f 2>/dev/null | head -1)
+ANDROID_JAR=$(find "$ANDROID_HOME" -name "android.jar" -type f 2>/dev/null | head -1)
+
+if [ -z "$ANDROID_JAR" ]; then
+    # Download android.jar if not found
+    curl -sL "https://raw.githubusercontent.com/android/platform_frameworks_base/android-14.0.0_r1/android.jar" -o /tmp/android.jar 2>/dev/null || true
+    ANDROID_JAR=/tmp/android.jar
 fi
 
-# Compile Java to dex using d8
-mkdir -p /tmp/java_compile
+mkdir -p /tmp/java_compile/out
 cp VirtualRemoteService.java /tmp/java_compile/
-"$D8" --output /tmp/java_compile/out.dex /tmp/java_compile/VirtualRemoteService.java 2>&1 || {
-    echo "d8 failed, trying alternative..."
-    # Try using kotlinc or javac + d8
-    javac -source 8 -target 8 -bootclasspath "${ANDROID_HOME}/platforms/android-34/android.jar" /tmp/java_compile/VirtualRemoteService.java -d /tmp/java_compile/classes 2>&1
-    "$D8" --output /tmp/java_compile/out.dex /tmp/java_compile/classes 2>&1
+
+# Compile Java to dex using d8 (can compile .java directly)
+"$D8" --output /tmp/java_compile/out --lib "$ANDROID_JAR" /tmp/java_compile/VirtualRemoteService.java 2>&1 || {
+    echo "d8 direct compile failed, trying javac + d8..."
+    mkdir -p /tmp/java_compile/classes
+    javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" /tmp/java_compile/VirtualRemoteService.java -d /tmp/java_compile/classes 2>&1
+    "$D8" --output /tmp/java_compile/out --lib "$ANDROID_JAR" /tmp/java_compile/classes/com/xiaodianshi/tv/yst/VirtualRemoteService.class 2>&1
 }
 
 echo "=== Step 4: Convert dex to smali ==="
-# Use baksmali from apktool
-java -jar /tmp/apktool.jar --help > /dev/null 2>&1
-# apktool includes baksmali, use it via smali/baksmali commands
-# Actually, let's use the baksmali jar directly
-curl -sL "https://github.com/JakeWharton/baksmali/releases/download/2.5.2/baksmali-2.5.2.jar" -o /tmp/baksmali.jar 2>/dev/null || true
-
-if [ -f /tmp/baksmali.jar ]; then
-    java -jar /tmp/baksmali.jar d /tmp/java_compile/out.dex -o /tmp/java_compile/smali_out 2>&1
-else
-    echo "baksmali not available, using apktool's built-in"
-    # Use apktool to decompile the dex
-    java -jar /tmp/apktool.jar d /tmp/java_compile/out.dex -o /tmp/java_compile/smali_out -f -s 2>&1 || true
-fi
+# Use baksmali from apktool jar
+java -jar /tmp/apktool.jar d /tmp/java_compile/out/classes.dex -o /tmp/java_compile/smali_out -f 2>&1 || {
+    echo "baksmali via apktool failed, trying direct baksmali"
+    # Use apktool's baksmali
+    java -cp /tmp/apktool.jar org.jf.baksmali.Main d /tmp/java_compile/out/classes.dex -o /tmp/java_compile/smali_out 2>&1
+}
 
 echo "=== Step 5: Copy smali to source ==="
 mkdir -p "$SRC/smali/com/xiaodianshi/tv/yst"
