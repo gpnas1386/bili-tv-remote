@@ -14,11 +14,28 @@ echo "=== Step 2: Decompile ==="
 java -jar /tmp/apktool.jar d "$APK" -o "$SRC" -f
 
 echo "=== Step 3: Download android.jar + Compile Java ==="
-# Download android.jar from Android SDK repo (API 34, complete)
-curl -sL "https://dl.google.com/android/repository/platform-34_r01.zip" -o /tmp/platform.zip
-unzip -q /tmp/platform.zip -d /tmp/platform_dir
-ANDROID_JAR=$(find /tmp/platform_dir -name "android.jar" -type f | head -1)
-echo "android.jar: $ANDROID_JAR ($(stat -c%s $ANDROID_JAR) bytes)"
+# Download android.jar from Maven (reliable, small)
+curl -sL "https://repo1.maven.org/maven2/com/google/android/android/4.1.1.4/android-4.1.1.4.jar" -o /tmp/android.jar
+ANDROID_JAR=/tmp/android.jar
+echo "android.jar size: $(stat -c%s $ANDROID_JAR 2>/dev/null || echo 0) bytes"
+
+# Create stub for missing XmlPullParser (transitive dep from LayoutInflater)
+mkdir -p /tmp/stubsrc/org/xmlpull/v1
+cat > /tmp/stubsrc/org/xmlpull/v1/XmlPullParser.java << 'STUB'
+package org.xmlpull.v1;
+public interface XmlPullParser {
+    int START_DOCUMENT = 0;
+    int END_DOCUMENT = 1;
+    int START_TAG = 2;
+    int END_TAG = 3;
+    int TEXT = 4;
+}
+STUB
+mkdir -p /tmp/stub/classes
+javac --system none --release 8 /tmp/stubsrc/org/xmlpull/v1/XmlPullParser.java -d /tmp/stub/classes 2>&1
+# Create stub jar
+cd /tmp/stub/classes && jar cf /tmp/stub.jar org/xmlpull/v1/XmlPullParser.class 2>&1
+cd /tmp
 
 D8=$(find /tmp/android-sdk -name d8 -type f 2>/dev/null | head -1)
 
@@ -30,16 +47,13 @@ fi
 if [ -z "$JAVAC" ]; then
     JAVAC=$(find /opt -name javac -type f 2>/dev/null | head -1)
 fi
-if [ -z "$JAVAC" ]; then
-    JAVAC=$(find "$JAVA_HOME" -name javac -type f 2>/dev/null | head -1)
-fi
 echo "Using javac: $JAVAC"
 
 mkdir -p /tmp/java_compile/classes
 cp VirtualRemoteService.java /tmp/java_compile/
 
-# javac compile (needs android.jar for Android API classes)
-"$JAVAC" --release 8 -classpath "$ANDROID_JAR" /tmp/java_compile/VirtualRemoteService.java -d /tmp/java_compile/classes 2>&1
+# javac compile (android.jar + stub.jar for missing classes)
+"$JAVAC" --system none --release 8 -classpath "$ANDROID_JAR:/tmp/stub.jar" /tmp/java_compile/VirtualRemoteService.java -d /tmp/java_compile/classes 2>&1
 
 # d8 compile .class to .dex
 "$D8" --output /tmp/java_compile/out.dex /tmp/java_compile/classes 2>&1 || {
