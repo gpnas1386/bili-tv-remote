@@ -13,35 +13,29 @@ curl -sL "https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktoo
 echo "=== Step 2: Decompile ==="
 java -jar /tmp/apktool.jar d "$APK" -o "$SRC" -f
 
-echo "=== Step 3: Compile Java to dex ==="
-# Find build tools d8
-ANDROID_HOME="${ANDROID_HOME:-/tmp/android-sdk}"
-D8=$(find "$ANDROID_HOME" -name d8 -type f 2>/dev/null | head -1)
-ANDROID_JAR=$(find "$ANDROID_HOME" -name "android.jar" -type f 2>/dev/null | head -1)
+echo "=== Step 3: Download android.jar + Compile Java ==="
+# Download android.jar from Maven (reliable source)
+curl -sL "https://repo1.maven.org/maven2/com/google/android/android/4.1.1.4/android-4.1.1.4.jar" -o /tmp/android.jar
+ANDROID_JAR=/tmp/android.jar
+echo "android.jar size: $(stat -c%s $ANDROID_JAR 2>/dev/null || echo 0) bytes"
 
-if [ -z "$ANDROID_JAR" ]; then
-    # Download android.jar if not found
-    curl -sL "https://raw.githubusercontent.com/android/platform_frameworks_base/android-14.0.0_r1/android.jar" -o /tmp/android.jar 2>/dev/null || true
-    ANDROID_JAR=/tmp/android.jar
-fi
-
-mkdir -p /tmp/java_compile/out
+D8=$(find /tmp/android-sdk -name d8 -type f 2>/dev/null | head -1)
+mkdir -p /tmp/java_compile/classes
 cp VirtualRemoteService.java /tmp/java_compile/
 
-# Compile Java to dex using d8 (can compile .java directly)
-"$D8" --output /tmp/java_compile/out --lib "$ANDROID_JAR" /tmp/java_compile/VirtualRemoteService.java 2>&1 || {
-    echo "d8 direct compile failed, trying javac + d8..."
-    mkdir -p /tmp/java_compile/classes
-    javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" /tmp/java_compile/VirtualRemoteService.java -d /tmp/java_compile/classes 2>&1
-    "$D8" --output /tmp/java_compile/out --lib "$ANDROID_JAR" /tmp/java_compile/classes/com/xiaodianshi/tv/yst/VirtualRemoteService.class 2>&1
+# javac compile (needs android.jar for Android API classes)
+javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" /tmp/java_compile/VirtualRemoteService.java -d /tmp/java_compile/classes 2>&1
+
+# d8 compile .class to .dex
+"$D8" --output /tmp/java_compile/out.dex /tmp/java_compile/classes 2>&1 || {
+    echo "d8 failed, trying with --lib"
+    "$D8" --output /tmp/java_compile/out.dex --lib "$ANDROID_JAR" /tmp/java_compile/classes 2>&1
 }
 
 echo "=== Step 4: Convert dex to smali ==="
-# Use baksmali from apktool jar
-java -jar /tmp/apktool.jar d /tmp/java_compile/out/classes.dex -o /tmp/java_compile/smali_out -f 2>&1 || {
-    echo "baksmali via apktool failed, trying direct baksmali"
-    # Use apktool's baksmali
-    java -cp /tmp/apktool.jar org.jf.baksmali.Main d /tmp/java_compile/out/classes.dex -o /tmp/java_compile/smali_out 2>&1
+java -jar /tmp/apktool.jar d /tmp/java_compile/out.dex -o /tmp/java_compile/smali_out -f 2>&1 || {
+    echo "apktool baksmali failed"
+    java -cp /tmp/apktool.jar org.jf.baksmali.Main d /tmp/java_compile/out.dex -o /tmp/java_compile/smali_out 2>&1
 }
 
 echo "=== Step 5: Copy smali to source ==="
