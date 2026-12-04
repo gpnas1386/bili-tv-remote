@@ -1,8 +1,6 @@
 #!/bin/bash
-set -e
 
 echo "=== Step 1: Download tools ==="
-curl -sL "https://raw.githubusercontent.com/iBotPeaches/Apktool/master/brickkit.jar" -o /tmp/apktool.jar
 BUILD_TOOLS_URL="https://dl.google.com/android/repository/build-tools_r34-linux.zip"
 curl -sL "$BUILD_TOOLS_URL" -o /tmp/build-tools.zip
 unzip -q /tmp/build-tools.zip -d /tmp/android-sdk
