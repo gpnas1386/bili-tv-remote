@@ -55,9 +55,10 @@ cp "$GITHUB_WORKSPACE/VirtualRemoteService.java" /tmp/java_compile/ 2>/dev/null 
 # javac compile (android.jar + stub.jar for missing classes)
 "$JAVAC" --release 8 -classpath "$ANDROID_JAR:/tmp/stub.jar" /tmp/java_compile/VirtualRemoteService.java -d /tmp/java_compile/classes 2>&1
 
-# d8 compile .class to .dex (needs --lib for bootstrap classpath)
+# d8 compile .class to .dex (pass individual .class files or a .jar)
 mkdir -p /tmp/java_compile/out
-"$D8" --output /tmp/java_compile/out --lib "$ANDROID_JAR" /tmp/java_compile/classes 2>&1
+cd /tmp/java_compile/classes && jar cf /tmp/classes.jar . 2>&1
+"$D8" --output /tmp/java_compile/out --lib "$ANDROID_JAR" /tmp/classes.jar 2>&1
 
 echo "=== Step 4: Convert dex to smali ==="
 java -jar /tmp/apktool.jar d /tmp/java_compile/out/classes.dex -o /tmp/java_compile/smali_out -f 2>&1 || {
