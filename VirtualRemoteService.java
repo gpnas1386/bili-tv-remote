@@ -1,83 +1,121 @@
 package com.xiaodianshi.tv.yst;
 
 import android.app.Service;
-import android.content.Context;
 import android.content.Intent;
-import android.content.res.Resources;
-import android.graphics.PixelFormat;
 import android.os.IBinder;
-import android.util.Log;
-import android.view.Gravity;
-import android.view.LayoutInflater;
-import android.view.MotionEvent;
+import android.view.KeyEvent;
 import android.view.View;
+import android.view.Gravity;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.widget.LinearLayout;
 import android.widget.Button;
+import android.widget.FrameLayout;
+import android.graphics.PixelFormat;
+import android.graphics.Color;
+import android.view.LayoutInflater;
 
 public class VirtualRemoteService extends Service {
-    private static final String TAG = "VirtualRemote";
     private WindowManager windowManager;
-    private View remoteView;
+    private FrameLayout container;
+    private static final int KEY_UP = 19;
+    private static final int KEY_DOWN = 20;
+    private static final int KEY_LEFT = 21;
+    private static final int KEY_RIGHT = 22;
+    private static final int KEY_ENTER = 66;
+    private static final int KEY_BACK = 4;
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
 
     @Override
     public void onCreate() {
         super.onCreate();
-        Log.i(TAG, "VirtualRemoteService onCreate");
-        windowManager = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
-        remoteView = LayoutInflater.from(this).inflate(getResources().getIdentifier("remote_control", "layout", getPackageName()), null);
-        if (remoteView != null) {
-            setupButtons();
-            addView();
-        }
-    }
+        windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+        container = new FrameLayout(this);
 
-    private void setupButtons() {
-        View btn = remoteView.findViewById(getResources().getIdentifier("btn_up", "id", getPackageName()));
-        if (btn != null) btn.setOnClickListener(v -> injectKey(103));
-        btn = remoteView.findViewById(getResources().getIdentifier("btn_down", "id", getPackageName()));
-        if (btn != null) btn.setOnClickListener(v -> injectKey(108));
-        btn = remoteView.findViewById(getResources().getIdentifier("btn_left", "id", getPackageName()));
-        if (btn != null) btn.setOnClickListener(v -> injectKey(105));
-        btn = remoteView.findViewById(getResources().getIdentifier("btn_right", "id", getPackageName()));
-        if (btn != null) btn.setOnClickListener(v -> injectKey(106));
-        btn = remoteView.findViewById(getResources().getIdentifier("btn_enter", "id", getPackageName()));
-        if (btn != null) btn.setOnClickListener(v -> injectKey(28));
-        btn = remoteView.findViewById(getResources().getIdentifier("btn_back", "id", getPackageName()));
-        if (btn != null) btn.setOnClickListener(v -> injectKey(4));
-    }
-
-    private void addView() {
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_PHONE,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-            PixelFormat.TRANSLUCENT);
-        params.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-        params.y = 50;
-        windowManager.addView(remoteView, params);
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT
+        );
+        params.gravity = Gravity.TOP | Gravity.START;
+        params.width = 300;
+        params.height = 400;
+
+        container.setBackgroundColor(Color.argb(200, 0, 0, 0));
+        addButtons();
+        windowManager.addView(container, params);
     }
 
-    private void injectKey(int keyCode) {
+    private void addButtons() {
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(20, 20, 20, 20);
+        layout.setGravity(Gravity.CENTER);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+
+        Button btnL = new Button(this);
+        btnL.setText("◀");
+        btnL.setOnClickListener(v -> sendKey(KEY_LEFT));
+        row.addView(btnL);
+
+        Button btnU = new Button(this);
+        btnU.setText("▲");
+        btnU.setOnClickListener(v -> sendKey(KEY_UP));
+        row.addView(btnU);
+
+        Button btnR = new Button(this);
+        btnR.setText("▶");
+        btnR.setOnClickListener(v -> sendKey(KEY_RIGHT));
+        row.addView(btnR);
+
+        LinearLayout row2 = new LinearLayout(this);
+        row2.setOrientation(LinearLayout.HORIZONTAL);
+
+        Button btnD = new Button(this);
+        btnD.setText("▼");
+        btnD.setOnClickListener(v -> sendKey(KEY_DOWN));
+        row2.addView(btnD);
+
+        Button btnOK = new Button(this);
+        btnOK.setText("OK");
+        btnOK.setOnClickListener(v -> sendKey(KEY_ENTER));
+        row2.addView(btnOK);
+
+        Button btnBack = new Button(this);
+        btnBack.setText("Back");
+        btnBack.setOnClickListener(v -> sendKey(KEY_BACK));
+        row2.addView(btnBack);
+
+        layout.addView(row);
+        layout.addView(row2);
+        container.addView(layout);
+    }
+
+    private void sendKey(int keyCode) {
         try {
-            String hex = String.format("\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x01%02x\\x00\\x01\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00", keyCode);
-            String cmd = "su -c \"echo -ne '" + hex + "' > /dev/input/event2\"";
-            Runtime.getRuntime().exec(cmd);
-            Log.i(TAG, "Injected key: " + keyCode);
+            Runtime.getRuntime().exec(new String[]{
+                "input", "keyevent", String.valueOf(keyCode)
+            });
         } catch (Exception e) {
-            Log.e(TAG, "injectKey error: " + e.getMessage());
+            e.printStackTrace();
         }
     }
-
-    @Override
-    public IBinder onBind(Intent intent) { return null; }
 
     @Override
     public void onDestroy() {
-        if (remoteView != null && windowManager != null) {
-            windowManager.removeView(remoteView);
-        }
         super.onDestroy();
+        if (container != null && windowManager != null) {
+            windowManager.removeView(container);
+        }
     }
 }

@@ -62,70 +62,19 @@ cd /tmp/java_compile/classes && jar cf /tmp/classes.jar . 2>&1
 echo "dex file size: $(stat -c%s /tmp/java_compile/out/classes.dex 2>/dev/null || echo 'NOT FOUND')"
 
 echo "=== Step 4: Convert dex to smali ==="
-java -jar /tmp/apktool.jar d /tmp/java_compile/out/classes.dex -o /tmp/java_compile/smali_out -f 2>&1 || {
-    echo "apktool baksmali failed"
-    java -cp /tmp/apktool.jar org.jf.baksmali.Main d /tmp/java_compile/out/classes.dex -o /tmp/java_compile/smali_out 2>&1
+# Download baksmali for standalone dex decompilation
+curl -sL "https://github.com/JakeWharton/baksmali/releases/download/2.5.2/baksmali-2.5.2.jar" -o /tmp/baksmali.jar 2>/dev/null
+java -jar /tmp/baksmali.jar d /tmp/java_compile/out/classes.dex -o /tmp/java_compile/smali_out 2>&1 || {
+    echo "baksmali failed, trying dexlib2"
+    # Try using dexlib2 from apktool
+    java -cp /tmp/apktool.jar com.android.tools.smali.smali.Main d /tmp/java_compile/out/classes.dex -o /tmp/java_compile/smali_out 2>&1
 }
 
 echo "=== Step 5: Copy smali to source ==="
 mkdir -p "$SRC/smali/com/xiaodianshi/tv/yst"
-cp -r /tmp/java_compile/smali_out/com/xiaodianshi/tv/yst/VirtualRemoteService*.smali "$SRC/smali/com/xiaodianshi/tv/yst/" 2>/dev/null || {
-    echo "smali copy failed, trying direct dex injection"
-    # Fallback: just add the dex file directly
-    cp /tmp/java_compile/out.dex "$SRC/classes7.dex"
-}
+cp -r /tmp/java_compile/smali_out/com/xiaodianshi/tv/yst/VirtualRemoteService*.smali "$SRC/smali/com/xiaodianshi/tv/yst/"
 
-echo "=== Step 6: Add layout XML ==="
-mkdir -p "$SRC/res/layout"
-cat > "$SRC/res/layout/remote_control.xml" << 'XML_EOF'
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="wrap_content"
-    android:layout_height="wrap_content"
-    android:orientation="horizontal"
-    android:gravity="center"
-    android:padding="8dp"
-    android:background="#99000000">
-
-    <LinearLayout
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:layout_marginEnd="4dp">
-
-        <Button
-            android:id="@+id/btn_up"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:text="▲"
-            android:textSize="20sp"
-            android:layout_margin="2dp" />
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/btn_left"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:text="◀"
-                android:textSize="20sp"
-                android:layout_margin="2dp" />
-
-            <Button
-                android:id="@+id/btn_enter"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:text="OK"
-                android:textSize="16sp"
-                android:layout_margin="2dp" />
-
-            <Button
-                android:id="@+id/btn_right"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
+echo "=== Step 6: Add service to AndroidManifest ==="
                 android:text="▶"
                 android:textSize="20sp"
                 android:layout_margin="2dp" />
