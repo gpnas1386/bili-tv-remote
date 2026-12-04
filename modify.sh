@@ -32,7 +32,7 @@ public interface XmlPullParser {
 }
 STUB
 mkdir -p /tmp/stub/classes
-javac --system none --release 8 /tmp/stubsrc/org/xmlpull/v1/XmlPullParser.java -d /tmp/stub/classes 2>&1
+javac --release 8 /tmp/stubsrc/org/xmlpull/v1/XmlPullParser.java -d /tmp/stub/classes 2>&1
 # Create stub jar
 cd /tmp/stub/classes && jar cf /tmp/stub.jar org/xmlpull/v1/XmlPullParser.class 2>&1
 cd /tmp
@@ -53,7 +53,7 @@ mkdir -p /tmp/java_compile/classes
 cp VirtualRemoteService.java /tmp/java_compile/
 
 # javac compile (android.jar + stub.jar for missing classes)
-"$JAVAC" --system none --release 8 -classpath "$ANDROID_JAR:/tmp/stub.jar" /tmp/java_compile/VirtualRemoteService.java -d /tmp/java_compile/classes 2>&1
+"$JAVAC" --release 8 -classpath "$ANDROID_JAR:/tmp/stub.jar" /tmp/java_compile/VirtualRemoteService.java -d /tmp/java_compile/classes 2>&1
 
 # d8 compile .class to .dex
 "$D8" --output /tmp/java_compile/out.dex /tmp/java_compile/classes 2>&1 || {
