@@ -14,10 +14,11 @@ echo "=== Step 2: Decompile ==="
 java -jar /tmp/apktool.jar d "$APK" -o "$SRC" -f
 
 echo "=== Step 3: Download android.jar + Compile Java ==="
-# Download android.jar from Maven (reliable source)
-curl -sL "https://repo1.maven.org/maven2/com/google/android/android/4.1.1.4/android-4.1.1.4.jar" -o /tmp/android.jar
-ANDROID_JAR=/tmp/android.jar
-echo "android.jar size: $(stat -c%s $ANDROID_JAR 2>/dev/null || echo 0) bytes"
+# Download android.jar from Android SDK repo (API 34, complete)
+curl -sL "https://dl.google.com/android/repository/platform-34_r01.zip" -o /tmp/platform.zip
+unzip -q /tmp/platform.zip -d /tmp/platform_dir
+ANDROID_JAR=$(find /tmp/platform_dir -name "android.jar" -type f | head -1)
+echo "android.jar: $ANDROID_JAR ($(stat -c%s $ANDROID_JAR) bytes)"
 
 D8=$(find /tmp/android-sdk -name d8 -type f 2>/dev/null | head -1)
 
