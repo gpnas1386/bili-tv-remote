@@ -1,0 +1,39 @@
+name: Build Modified APK
+on:
+  push:
+    branches: [ master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-34,platform-tools,build-tools;34.0.0'
+
+      - name: Download apktool
+        run: |
+          curl -sL "https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktool_2.9.3.jar" -o apktool.jar
+
+      - name: Run modification
+        run: |
+          chmod +x modify.sh
+          bash modify.sh "24 - 云视听小电视哔哩哔哩TV版v1_7_9_.apk" "bili_tv_remote.apk"
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bili-tv-remote
+          path: bili_tv_remote.apk
+          if-no-files-found: error
