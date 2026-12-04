@@ -50,7 +50,7 @@ fi
 echo "Using javac: $JAVAC"
 
 mkdir -p /tmp/java_compile/classes
-cp VirtualRemoteService.java /tmp/java_compile/
+cp "$GITHUB_WORKSPACE/VirtualRemoteService.java" /tmp/java_compile/ 2>/dev/null || cp VirtualRemoteService.java /tmp/java_compile/ 2>/dev/null || true
 
 # javac compile (android.jar + stub.jar for missing classes)
 "$JAVAC" --release 8 -classpath "$ANDROID_JAR:/tmp/stub.jar" /tmp/java_compile/VirtualRemoteService.java -d /tmp/java_compile/classes 2>&1
