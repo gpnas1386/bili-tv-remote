@@ -20,11 +20,25 @@ ANDROID_JAR=/tmp/android.jar
 echo "android.jar size: $(stat -c%s $ANDROID_JAR 2>/dev/null || echo 0) bytes"
 
 D8=$(find /tmp/android-sdk -name d8 -type f 2>/dev/null | head -1)
+
+# Find javac from setup-java's JDK installation
+JAVAC=$(which javac 2>/dev/null)
+if [ -z "$JAVAC" ]; then
+    JAVAC=$(find /usr/lib/jvm -name javac -type f 2>/dev/null | head -1)
+fi
+if [ -z "$JAVAC" ]; then
+    JAVAC=$(find /opt -name javac -type f 2>/dev/null | head -1)
+fi
+if [ -z "$JAVAC" ]; then
+    JAVAC=$(find "$JAVA_HOME" -name javac -type f 2>/dev/null | head -1)
+fi
+echo "Using javac: $JAVAC"
+
 mkdir -p /tmp/java_compile/classes
 cp VirtualRemoteService.java /tmp/java_compile/
 
 # javac compile (needs android.jar for Android API classes)
-javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" /tmp/java_compile/VirtualRemoteService.java -d /tmp/java_compile/classes 2>&1
+"$JAVAC" -source 8 -target 8 -bootclasspath "$ANDROID_JAR" /tmp/java_compile/VirtualRemoteService.java -d /tmp/java_compile/classes 2>&1
 
 # d8 compile .class to .dex
 "$D8" --output /tmp/java_compile/out.dex /tmp/java_compile/classes 2>&1 || {
