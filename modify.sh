@@ -38,7 +38,7 @@ mkdir -p /tmp/java_compile/classes
 cp VirtualRemoteService.java /tmp/java_compile/
 
 # javac compile (needs android.jar for Android API classes)
-"$JAVAC" -source 8 -target 8 -bootclasspath "$ANDROID_JAR" /tmp/java_compile/VirtualRemoteService.java -d /tmp/java_compile/classes 2>&1
+"$JAVAC" --release 8 -classpath "$ANDROID_JAR" /tmp/java_compile/VirtualRemoteService.java -d /tmp/java_compile/classes 2>&1
 
 # d8 compile .class to .dex
 "$D8" --output /tmp/java_compile/out.dex /tmp/java_compile/classes 2>&1 || {
