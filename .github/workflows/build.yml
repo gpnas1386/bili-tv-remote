@@ -15,21 +15,24 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: 'platforms;android-34,platform-tools,build-tools;34.0.0'
-
       - name: Download apktool
         run: |
           curl -sL "https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktool_2.9.3.jar" -o apktool.jar
 
+      - name: Download Android build-tools
+        run: |
+          # Download build-tools directly (contains d8, apksigner, zipalign)
+          BUILD_TOOLS_URL="https://dl.google.com/android/repository/build-tools_r34-linux.zip"
+          curl -sL "$BUILD_TOOLS_URL" -o build-tools.zip
+          unzip -q build-tools.zip -d /tmp/android-sdk
+          ls /tmp/android-sdk/android-14/
+
       - name: Run modification
         run: |
+          export ANDROID_HOME=/tmp/android-sdk
+          export PATH="$ANDROID_HOME/android-14:$PATH"
           chmod +x modify.sh
           bash modify.sh "24 - 云视听小电视哔哩哔哩TV版v1_7_9_.apk" "bili_tv_remote.apk"
-        env:
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
